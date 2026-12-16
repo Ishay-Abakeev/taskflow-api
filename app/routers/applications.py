@@ -40,6 +40,9 @@ def list_applications(status: ApplicationStatus | None = None) -> list[Applicati
             filtered.append(app)
     return filtered
 
+@router.get("/count")
+def count_applications():
+    return {"total": len(applications_db)}
 
 @router.get("/{app_id}", response_model=ApplicationResponse)
 def get_application(app_id: int) -> ApplicationResponse:
