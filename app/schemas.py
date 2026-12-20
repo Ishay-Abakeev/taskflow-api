@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 WorkMode = Literal["hybrid", "remote", "onsite"]
 ApplicationStatus = Literal[
@@ -29,6 +29,8 @@ class ApplicationUpdate(BaseModel):
     notes: str | None = None
 
 class ApplicationResponse(ApplicationCreate):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     created_at: date
     updated_at: date
