@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.database import get_db
+from app.routers.auth import get_current_user
 from app.schemas import (
     ApplicationCreate,
     ApplicationResponse,
@@ -18,9 +19,13 @@ router = APIRouter(prefix="/applications", tags=["applications"])
 def create_application(
     payload: ApplicationCreate,
     db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
 ):
-    # Create a new ORM row from validated Pydantic data
-    new_app = models.Application(**payload.model_dump())
+    # Attach the authenticated user as the owner of the new row
+    new_app = models.Application(
+        **payload.model_dump(),
+        owner_id=current_user.id,
+    )
     db.add(new_app)
     db.commit()
     db.refresh(new_app)
@@ -31,23 +36,42 @@ def create_application(
 def list_applications(
     status: ApplicationStatus | None = None,
     db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
 ):
-    stmt = select(models.Application)
+    stmt = select(models.Application).where(
+        models.Application.owner_id == current_user.id
+    )
     if status is not None:
         stmt = stmt.where(models.Application.status == status)
     return list(db.scalars(stmt).all())
 
 
 @router.get("/count")
-def count_applications(db: Session = Depends(get_db)):
-    # Count rows directly in SQL instead of loading all objects into memory
-    total = db.scalar(select(func.count()).select_from(models.Application))
+def count_applications(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    stmt = (
+        select(func.count())
+        .select_from(models.Application)
+        .where(models.Application.owner_id == current_user.id)
+    )
+    total = db.scalar(stmt)
     return {"total": total}
 
 
 @router.get("/{app_id}", response_model=ApplicationResponse)
-def get_application(app_id: int, db: Session = Depends(get_db)):
-    app = db.get(models.Application, app_id)
+def get_application(
+    app_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    # Scope lookup by both id and owner_id to prevent cross-user access
+    stmt = select(models.Application).where(
+        models.Application.id == app_id,
+        models.Application.owner_id == current_user.id,
+    )
+    app = db.scalar(stmt)
     if app is None:
         raise HTTPException(status_code=404, detail="Application not found")
     return app
@@ -58,12 +82,16 @@ def update_application(
     app_id: int,
     payload: ApplicationUpdate,
     db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
 ):
-    app = db.get(models.Application, app_id)
+    stmt = select(models.Application).where(
+        models.Application.id == app_id,
+        models.Application.owner_id == current_user.id,
+    )
+    app = db.scalar(stmt)
     if app is None:
         raise HTTPException(status_code=404, detail="Application not found")
 
-    # Apply only fields explicitly provided by the client
     updates = payload.model_dump(exclude_unset=True)
     for field, value in updates.items():
         setattr(app, field, value)
@@ -74,8 +102,16 @@ def update_application(
 
 
 @router.delete("/{app_id}", status_code=204)
-def delete_application(app_id: int, db: Session = Depends(get_db)) -> Response:
-    app = db.get(models.Application, app_id)
+def delete_application(
+    app_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> Response:
+    stmt = select(models.Application).where(
+        models.Application.id == app_id,
+        models.Application.owner_id == current_user.id,
+    )
+    app = db.scalar(stmt)
     if app is None:
         raise HTTPException(status_code=404, detail="Application not found")
 
