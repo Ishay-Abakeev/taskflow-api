@@ -24,4 +24,4 @@ class Application(Base):
 
     # Timestamps
     created_at: Mapped[date] = mapped_column(default=date.today)
-    updated_at: Mapped[date] = mapped_column(default=date.today)
+    updated_at: Mapped[date] = mapped_column(default=date.today, onupdate=date.today)

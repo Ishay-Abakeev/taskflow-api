@@ -1,7 +1,9 @@
-from datetime import date
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
-from fastapi import APIRouter, HTTPException, Response
-
+from app import models
+from app.database import get_db
 from app.schemas import (
     ApplicationCreate,
     ApplicationResponse,
@@ -10,64 +12,73 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/applications", tags=["applications"])
-applications_db: list[ApplicationResponse] = []
-next_id = 1
 
 
 @router.post("/", response_model=ApplicationResponse, status_code=201)
-def create_application(payload: ApplicationCreate) -> ApplicationResponse:
-    global next_id
-    today = date.today()
-    new_app = ApplicationResponse(
-        id=next_id,
-        **payload.model_dump(),
-        created_at=today,
-        updated_at=today,
-    )
-    applications_db.append(new_app)
-    next_id += 1
+def create_application(
+    payload: ApplicationCreate,
+    db: Session = Depends(get_db),
+):
+    # Create a new ORM row from validated Pydantic data
+    new_app = models.Application(**payload.model_dump())
+    db.add(new_app)
+    db.commit()
+    db.refresh(new_app)
     return new_app
 
 
 @router.get("/", response_model=list[ApplicationResponse])
-def list_applications(status: ApplicationStatus | None = None) -> list[ApplicationResponse]:
-    if status is None:
-        return applications_db
+def list_applications(
+    status: ApplicationStatus | None = None,
+    db: Session = Depends(get_db),
+):
+    stmt = select(models.Application)
+    if status is not None:
+        stmt = stmt.where(models.Application.status == status)
+    return list(db.scalars(stmt).all())
 
-    filtered: list[ApplicationResponse] = []
-    for app in applications_db:
-        if app.status == status:
-            filtered.append(app)
-    return filtered
 
 @router.get("/count")
-def count_applications():
-    return {"total": len(applications_db)}
+def count_applications(db: Session = Depends(get_db)):
+    # Count rows directly in SQL instead of loading all objects into memory
+    total = db.scalar(select(func.count()).select_from(models.Application))
+    return {"total": total}
+
 
 @router.get("/{app_id}", response_model=ApplicationResponse)
-def get_application(app_id: int) -> ApplicationResponse:
-    for app in applications_db:
-        if app.id == app_id:
-            return app
-    raise HTTPException(status_code=404, detail="Application not found")
+def get_application(app_id: int, db: Session = Depends(get_db)):
+    app = db.get(models.Application, app_id)
+    if app is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+    return app
 
 
 @router.patch("/{app_id}", response_model=ApplicationResponse)
-def update_application(app_id: int, payload: ApplicationUpdate) -> ApplicationResponse:
-    for index, app in enumerate(applications_db):
-        if app.id == app_id:
-            updates = payload.model_dump(exclude_unset=True)
-            updates["updated_at"] = date.today()
-            updated_app = app.model_copy(update=updates)
-            applications_db[index] = updated_app
-            return updated_app
-    raise HTTPException(status_code=404, detail="Application not found")
+def update_application(
+    app_id: int,
+    payload: ApplicationUpdate,
+    db: Session = Depends(get_db),
+):
+    app = db.get(models.Application, app_id)
+    if app is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+
+    # Apply only fields explicitly provided by the client
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        setattr(app, field, value)
+
+    db.commit()
+    db.refresh(app)
+    return app
 
 
 @router.delete("/{app_id}", status_code=204)
-def delete_application(app_id: int) -> Response:
-    for index, app in enumerate(applications_db):
-        if app.id == app_id:
-            applications_db.pop(index)
-            return Response(status_code=204)
-    raise HTTPException(status_code=404, detail="Application not found")
+def delete_application(app_id: int, db: Session = Depends(get_db)) -> Response:
+    app = db.get(models.Application, app_id)
+    if app is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+
+    db.delete(app)
+    db.commit()
+    return Response(status_code=204)
