@@ -18,8 +18,8 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
 ) -> models.User:
     # Reject requests without a Bearer token
     if credentials is None:
@@ -45,7 +45,7 @@ def get_current_user(
 
 
 @router.post("/register", response_model=UserResponse, status_code=201)
-def register_user(payload: UserCreate, db: Session = Depends(get_db)):
+def register_user(payload: UserCreate, db: Session = Depends(get_db)):  # noqa: B008
     existing = db.scalar(
         select(models.User).where(models.User.email == payload.email)
     )
@@ -66,7 +66,7 @@ def register_user(payload: UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login_user(payload: UserCreate, db: Session = Depends(get_db)):
+def login_user(payload: UserCreate, db: Session = Depends(get_db)):  # noqa: B008
     user = db.scalar(
         select(models.User).where(models.User.email == payload.email)
     )

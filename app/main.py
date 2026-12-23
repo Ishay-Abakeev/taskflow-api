@@ -1,7 +1,8 @@
 from fastapi import FastAPI
-from app.routers import applications, auth
+
 from app import models  # noqa: F401
 from app.database import Base, engine
+from app.routers import applications, auth
 
 Base.metadata.create_all(bind=engine)
 

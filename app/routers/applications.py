@@ -18,8 +18,8 @@ router = APIRouter(prefix="/applications", tags=["applications"])
 @router.post("/", response_model=ApplicationResponse, status_code=201)
 def create_application(
     payload: ApplicationCreate,
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),  # noqa: B008
+    current_user: models.User = Depends(get_current_user),  # noqa: B008
 ):
     # Attach the authenticated user as the owner of the new row
     new_app = models.Application(
@@ -35,8 +35,8 @@ def create_application(
 @router.get("/", response_model=list[ApplicationResponse])
 def list_applications(
     status: ApplicationStatus | None = None,
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),  # noqa: B008
+    current_user: models.User = Depends(get_current_user),  # noqa: B008
 ):
     stmt = select(models.Application).where(
         models.Application.owner_id == current_user.id
@@ -48,8 +48,8 @@ def list_applications(
 
 @router.get("/count")
 def count_applications(
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),  # noqa: B008
+    current_user: models.User = Depends(get_current_user),  # noqa: B008
 ):
     stmt = (
         select(func.count())
@@ -63,8 +63,8 @@ def count_applications(
 @router.get("/{app_id}", response_model=ApplicationResponse)
 def get_application(
     app_id: int,
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),  # noqa: B008
+    current_user: models.User = Depends(get_current_user),  # noqa: B008
 ):
     # Scope lookup by both id and owner_id to prevent cross-user access
     stmt = select(models.Application).where(
@@ -81,8 +81,8 @@ def get_application(
 def update_application(
     app_id: int,
     payload: ApplicationUpdate,
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),  # noqa: B008
+    current_user: models.User = Depends(get_current_user),  # noqa: B008
 ):
     stmt = select(models.Application).where(
         models.Application.id == app_id,
@@ -104,8 +104,8 @@ def update_application(
 @router.delete("/{app_id}", status_code=204)
 def delete_application(
     app_id: int,
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),  # noqa: B008
+    current_user: models.User = Depends(get_current_user),  # noqa: B008
 ) -> Response:
     stmt = select(models.Application).where(
         models.Application.id == app_id,
