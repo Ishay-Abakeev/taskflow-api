@@ -3,9 +3,11 @@ from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
+from dotenv import load_dotenv
 
-# Load secret key from environment in production (fallback is for local dev only)
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key-change-in-production")
+load_dotenv()
+
+SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-secret-change-in-production")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
